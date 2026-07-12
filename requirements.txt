@@ -1,0 +1,15 @@
+streamlit>=1.32
+pandas>=2.0
+SQLAlchemy>=2.0
+openpyxl>=3.1
+Pillow>=10.0
+
+# OCR (opcional - o app funciona sem OCR, so desabilita a aba de scanner)
+easyocr>=1.7
+numpy>=1.24
+
+# Driver Postgres/Neon
+psycopg2-binary>=2.9
+
+# Driver CockroachDB (opcional - so necessario se DATABASE_URL apontar para o CockroachDB Cloud)
+sqlalchemy-cockroachdb>=2.0
