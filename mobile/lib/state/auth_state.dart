@@ -7,6 +7,18 @@ import '../core/api_client.dart';
 import '../core/local_db.dart';
 import '../core/models.dart';
 
+/// O aparelho guarda leituras ainda nao enviadas de OUTRA conta: entrar agora
+/// as misturaria ou apagaria. O usuario escolhe: voltar a conta de origem ou descartar.
+class PendentesDeOutraConta extends ApiException {
+  PendentesDeOutraConta(this.quantidade)
+    : super(
+        409,
+        'Este aparelho tem $quantidade leitura(s) não enviada(s) de outra conta. '
+        'Entre com a conta de origem para enviá-las, ou descarte-as para continuar.',
+      );
+  final int quantidade;
+}
+
 class AuthState extends ChangeNotifier {
   AuthState(this.api, this.db) {
     api.onSessaoExpirada = () => sair(sessaoExpirada: true);
@@ -52,33 +64,59 @@ class AuthState extends ChangeNotifier {
     }
   }
 
-  Future<void> entrar(String email, String senha) async {
+  Future<void> entrar(
+    String email,
+    String senha, {
+    bool descartarPendentes = false,
+  }) async {
     final j = await api.post('/auth/login', {
       'email': email.trim(),
       'senha': senha,
     });
-    await _aceitar(j as Map<String, dynamic>);
+    await _aceitar(
+      j as Map<String, dynamic>,
+      descartarPendentes: descartarPendentes,
+    );
   }
 
   Future<void> criarConta(
     String empresa,
     String nome,
     String email,
-    String senha,
-  ) async {
+    String senha, {
+    bool descartarPendentes = false,
+  }) async {
     final j = await api.post('/auth/registrar', {
       'empresa': empresa.trim(),
       'nome': nome.trim(),
       'email': email.trim(),
       'senha': senha,
     });
-    await _aceitar(j as Map<String, dynamic>);
+    await _aceitar(
+      j as Map<String, dynamic>,
+      descartarPendentes: descartarPendentes,
+    );
   }
 
-  Future<void> _aceitar(Map<String, dynamic> j) async {
+  Future<void> _aceitar(
+    Map<String, dynamic> j, {
+    bool descartarPendentes = false,
+  }) async {
+    final novo = Usuario.fromJson(j['usuario'] as Map<String, dynamic>);
+    // Dados locais pertencem a quem os baixou. Outra conta entrando no mesmo
+    // aparelho nao herda o inventario (nem as leituras pendentes) de ninguem.
+    final dono = await _storage.read(key: 'dono');
+    if (dono != null && dono != novo.id) {
+      final pendentes = await db.contarFila();
+      if (pendentes > 0 && !descartarPendentes) {
+        throw PendentesDeOutraConta(pendentes);
+      }
+      await db.limparTudo();
+    }
     api.token = j['token'] as String;
-    usuario = Usuario.fromJson(j['usuario'] as Map<String, dynamic>);
+    usuario = novo;
     aviso = null;
+    await _storage.write(key: 'dono', value: novo.id);
     await _storage.write(key: 'token', value: api.token);
     await _guardarUsuario();
     notifyListeners();
@@ -94,9 +132,19 @@ class AuthState extends ChangeNotifier {
     if (usuario == null && api.token == null) return;
     api.token = null;
     usuario = null;
-    aviso = sessaoExpirada ? 'Sua sessão expirou. Entre novamente.' : null;
-    await _storage.deleteAll();
-    await db.limparTudo(); // aparelho pode ser compartilhado
+    if (sessaoExpirada) {
+      // Sessao vencida NAO e saida voluntaria: preserva o inventario local e a fila
+      // de leituras (o mesmo usuario entra de novo e elas sao enviadas). Se outra
+      // conta entrar neste aparelho, _aceitar protege/limpa os dados.
+      aviso = 'Sua sessão expirou. Entre novamente para enviar suas leituras.';
+      await _storage.delete(key: 'token');
+      await _storage.delete(key: 'usuario');
+    } else {
+      aviso = null;
+      await _storage.deleteAll();
+      await db
+          .limparTudo(); // saida voluntaria: aparelho pode ser compartilhado
+    }
     aoSair?.call();
     notifyListeners();
   }

@@ -20,6 +20,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _senha = TextEditingController();
   bool _criandoConta = false, _verSenha = false, _carregando = false;
   String? _erro;
+  int _pendentesOutraConta = 0;
 
   @override
   void dispose() {
@@ -29,11 +30,12 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  Future<void> _enviar() async {
+  Future<void> _enviar({bool descartarPendentes = false}) async {
     if (!_form.currentState!.validate()) return;
     setState(() {
       _carregando = true;
       _erro = null;
+      _pendentesOutraConta = 0;
     });
     final auth = context.read<AuthState>();
     try {
@@ -43,9 +45,21 @@ class _LoginScreenState extends State<LoginScreen> {
           _nome.text,
           _email.text,
           _senha.text,
+          descartarPendentes: descartarPendentes,
         );
       } else {
-        await auth.entrar(_email.text, _senha.text);
+        await auth.entrar(
+          _email.text,
+          _senha.text,
+          descartarPendentes: descartarPendentes,
+        );
+      }
+    } on PendentesDeOutraConta catch (e) {
+      if (mounted) {
+        setState(() {
+          _erro = e.message;
+          _pendentesOutraConta = e.quantidade;
+        });
       }
     } on ApiException catch (e) {
       if (mounted)
@@ -208,6 +222,16 @@ class _LoginScreenState extends State<LoginScreen> {
                           cor: cs.error,
                           icone: Icons.error_outline,
                         ),
+                        if (_pendentesOutraConta > 0)
+                          TextButton(
+                            onPressed: _carregando
+                                ? null
+                                : () => _enviar(descartarPendentes: true),
+                            child: Text(
+                              'Descartar $_pendentesOutraConta leitura(s) e entrar',
+                              style: TextStyle(color: cs.error),
+                            ),
+                          ),
                       ],
                       const SizedBox(height: 24),
                       BotaoLargo(
