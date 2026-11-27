@@ -5,8 +5,8 @@ Cada imagem da pasta deve se chamar  <codigo_esperado>_<qualquer coisa>.jpg|png
 zeros a esquerda) esta entre os candidatos; 'top1' = e o primeiro candidato.
 
 Compara dois metodos com o MESMO motor (EasyOCR):
-  legado  - como o app Streamlit: 1 passada, imagem original ampliada 2x
-  novo    - api/ocr.py: original + contraste/nitidez + invertida
+  legado  - como o app Streamlit: 1 passada, imagem original ampliada 2x, sem rotacao
+  novo    - api/ocr.py: rotacoes (90/180/270) + sem reflexo + invertida, ranqueado por confianca
 
 Uso: python scripts/benchmark_ocr.py <pasta> [--saida relatorio.md] [--minimo 0.8]
 Sai com codigo 1 se a taxa do metodo novo ficar abaixo de --minimo.
@@ -24,9 +24,9 @@ from api import ocr  # noqa: E402
 
 
 def _legado(img: Image.Image) -> list[str]:
-    """Reproduz src/extract.executar_ocr: 1 passada, 2x, so digitos, conf >= 0.3."""
+    """Reproduz src/extract.executar_ocr: 1 passada, 2x, so digitos, conf >= 0.3, sem rotacao."""
     grande = img.convert("RGB").resize((img.width * 2, img.height * 2), Image.LANCZOS)
-    return ocr._motor_easyocr(grande)
+    return [t for t, _ in ocr._motor_easyocr(grande, rotacoes=False)]
 
 
 def _candidatos_legado(conteudo: bytes) -> list[str]:

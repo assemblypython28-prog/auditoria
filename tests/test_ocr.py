@@ -44,7 +44,7 @@ def test_endpoint_desligado_503(client, ctx, monkeypatch):
 def test_endpoint_acha_item_da_obra(client, ctx, monkeypatch):
     monkeypatch.setattr(config, "OCR_HABILITADO", True)
     # 1a variante le lixo; a invertida (placa de inox) le o numero certo
-    chamadas = iter([["12"], ["99999999"], ["0000 0333"]])
+    chamadas = iter([[("12", 0.9)], [("99999999", 0.4)], [("0000 0333", 0.97)]])
     monkeypatch.setattr(ocr, "motor", lambda img: next(chamadas))
     r = client.post(f"/obras/{ctx['obra']}/ocr", headers=_auth(ctx["ta"]), files={"foto": ("f.png", _png())})
     assert r.status_code == 200, r.text
@@ -55,7 +55,7 @@ def test_endpoint_acha_item_da_obra(client, ctx, monkeypatch):
 
 def test_endpoint_sem_match_devolve_candidatos(client, ctx, monkeypatch):
     monkeypatch.setattr(config, "OCR_HABILITADO", True)
-    monkeypatch.setattr(ocr, "motor", lambda img: ["5555"])
+    monkeypatch.setattr(ocr, "motor", lambda img: [("5555", 0.99)])
     r = client.post(f"/obras/{ctx['obra']}/ocr", headers=_auth(ctx["ta"]), files={"foto": ("f.png", _png())})
     assert r.json()["item"] is None and r.json()["candidatos"] == ["5555"]
 
@@ -66,3 +66,22 @@ def test_endpoint_imagem_invalida_422_e_isolamento(client, ctx, monkeypatch):
     assert r.status_code == 422
     r = client.post(f"/obras/{ctx['obra']}/ocr", headers=_auth(ctx["tb"]), files={"foto": ("f.png", _png())})
     assert r.status_code == 404  # obra de outra empresa
+
+
+def test_ranking_por_confianca_e_parada_antecipada(monkeypatch):
+    # foto real: numero certo com confianca 1.0 entre lixo de 1 digito; nao deve testar as outras variantes
+    chamadas = []
+
+    def falso(img):
+        chamadas.append(1)
+        return [("9", 0.58), ("253", 0.31), ("36243", 1.0), ("1", 0.99), ("81501", 0.4)]
+
+    monkeypatch.setattr(ocr, "motor", falso)
+    _, cand = ocr.ler(_png())
+    assert cand[0] == "36243" and len(chamadas) == 1
+
+
+def test_numero_quebrado_em_caixas_continua_funcionando(monkeypatch):
+    monkeypatch.setattr(ocr, "motor", lambda img: [("CPBE", 0.9), ("001", 0.9), ("000333", 0.5)])
+    _, cand = ocr.ler(_png())
+    assert "333" in cand

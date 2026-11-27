@@ -19,15 +19,16 @@ from PIL import Image, ImageFilter, ImageOps
 from api import config
 
 _leitor = None
-# motor(imagem PIL) -> lista de textos lidos; substituivel em testes
-Motor = Callable[[Image.Image], list[str]]
+# motor(imagem PIL) -> [(texto, confianca 0..1)] por caixa de texto; substituivel em testes
+Motor = Callable[[Image.Image], list[tuple[str, float]]]
+CONFIANCA_PARA_PARAR = 0.95  # leitura nitida: nao precisa testar as outras variantes
 
 
 class OcrIndisponivel(Exception):
     pass
 
 
-def _motor_easyocr(imagem: Image.Image) -> list[str]:
+def _motor_easyocr(imagem: Image.Image, rotacoes: bool = True) -> list[tuple[str, float]]:
     global _leitor
     try:
         import numpy as np
@@ -36,9 +37,11 @@ def _motor_easyocr(imagem: Image.Image) -> list[str]:
             _leitor = easyocr.Reader(["pt", "en"], gpu=False, verbose=False)
     except Exception as e:  # easyocr/torch ausente
         raise OcrIndisponivel("EasyOCR nao esta instalado no servidor") from e
-    resultados = _leitor.readtext(np.array(imagem.convert("RGB")), detail=1,
-                                  allowlist="0123456789", paragraph=False)
-    return [t for (_, t, conf) in resultados if conf >= 0.3]
+    # rotation_info: placas aparecem de lado/de cabeca para baixo conforme a posicao da ferramenta
+    # (foto real: numero na vertical so era lido com rotacao). Custa ~3x mais CPU.
+    resultados = _leitor.readtext(np.array(imagem.convert("RGB")), detail=1, allowlist="0123456789",
+                                  paragraph=False, rotation_info=[90, 180, 270] if rotacoes else None)
+    return [(t, float(conf)) for (_, t, conf) in resultados if conf >= 0.3]
 
 
 motor: Motor = _motor_easyocr
@@ -89,22 +92,41 @@ def extrair_candidatos(texto: str) -> list[str]:
     return saida
 
 
+def _candidatos_da_caixa(texto: str) -> list[tuple[str, float]]:
+    """Candidatos de UMA caixa de texto, com peso pelo tamanho do numero lido
+    (4 a 8 digitos = tipico de patrimonio; 3 = fraco; >8 = provavelmente varias coisas coladas)."""
+    limpo = re.sub(r"[\s\-]", "", texto.upper())
+    achados: list[tuple[str, float]] = []
+    for m in re.finditer(r"CPBE[0-9]{3}([0-9]{3,6})", limpo):
+        achados.append((m.group(1).lstrip("0"), 1.0))
+    for m in re.finditer(r"[0-9]{3,}", limpo):
+        n = len(m.group(0))
+        achados.append((m.group(0).lstrip("0"), 0.6 if n == 3 else 1.0 if n <= 8 else 0.5))
+    return [(c, w) for c, w in achados if len(c) >= 3]
+
+
 def ler(conteudo: bytes) -> tuple[str, list[str]]:
-    """Retorna (texto_bruto, candidatos). Levanta ValueError se nao for imagem valida."""
+    """Retorna (texto_bruto, candidatos ordenados por confianca). ValueError se nao for imagem."""
     try:
         img = Image.open(io.BytesIO(conteudo))
         img.load()
     except Exception as e:
         raise ValueError("Imagem invalida") from e
     textos: list[str] = []
-    candidatos: list[str] = []
+    pontos: dict[str, float] = {}
     for v in variantes(img):
-        lidos = motor(v)
-        textos.extend(lidos)
-        for c in extrair_candidatos(" ".join(lidos)):
-            if c not in candidatos:
-                candidatos.append(c)
-    return " | ".join(textos), candidatos
+        caixas = motor(v)
+        textos.extend(t for t, _ in caixas)
+        for t, conf in caixas:
+            for c, peso in _candidatos_da_caixa(t):
+                pontos[c] = max(pontos.get(c, 0.0), conf * peso)
+        # numero quebrado em varias caixas (ex.: "CPBE 001 000333"): regra antiga sobre o texto junto
+        for c in extrair_candidatos(" ".join(t for t, _ in caixas)):
+            pontos.setdefault(c, 0.2)
+        if pontos and max(pontos.values()) >= CONFIANCA_PARA_PARAR:
+            break
+    ordenados = sorted(pontos, key=lambda k: -pontos[k])
+    return " | ".join(textos), ordenados
 
 
 def habilitado() -> bool:

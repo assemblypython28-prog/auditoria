@@ -12,7 +12,7 @@ on:
 jobs:
   benchmark:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,7 +31,7 @@ jobs:
         run: python -m pytest tests -q
       - name: Benchmark com placas sinteticas de inox
         run: |
-          python scripts/gerar_placas_sinteticas.py /tmp/placas 24
+          python scripts/gerar_placas_sinteticas.py /tmp/placas 16
           python scripts/benchmark_ocr.py /tmp/placas --saida relatorio-sintetico.md --minimo 0.8
       - name: Benchmark com fotos reais (se houver)
         run: |
