@@ -50,13 +50,14 @@ def normalizar(codigo):
 # LIMPEZA DA PLANILHA EXCEL IMPORTADA
 # ============================================================
 
-def limpar_excel(df_raw):
+def limpar_excel(df_raw, ignorar_textos=("Estel Servicos",)):
     """Recebe o DataFrame bruto lido do Excel (src.extract.ler_excel_upload)
     e aplica as regras de limpeza/validacao de negocio:
     - promove a primeira linha a cabecalho, se necessario;
     - mantem apenas linhas com codigo numerico valido (>= 3 digitos);
     - descarta linhas sem descricao ou com descricao vazia;
-    - descarta linhas de rodape/assinatura ("Estel Servicos").
+    - descarta linhas cuja descricao contenha algum dos `ignorar_textos`
+      (rodape/assinatura; default preserva o comportamento original "Estel Servicos").
     """
     if "Codigo do Bem" not in df_raw.columns:
         df_raw.columns = df_raw.iloc[0]
@@ -64,9 +65,10 @@ def limpar_excel(df_raw):
     mask = (
         df_raw["Codigo do Bem"].astype(str).str.match(r"^[0-9]{3,}", na=False) &
         df_raw["Descricao do Bem"].notna() &
-        (df_raw["Descricao do Bem"].astype(str).str.strip() != "") &
-        (~df_raw["Descricao do Bem"].astype(str).str.contains("Estel Servicos", na=False))
+        (df_raw["Descricao do Bem"].astype(str).str.strip() != "")
     )
+    for texto in ignorar_textos:
+        mask &= ~df_raw["Descricao do Bem"].astype(str).str.contains(texto, regex=False, na=False)
     df_clean = df_raw.loc[mask, ["Codigo do Bem", "Descricao do Bem"]].copy()
     df_clean["Codigo do Bem"] = df_clean["Codigo do Bem"].astype(str).str.strip()
     return df_clean

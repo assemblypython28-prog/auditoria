@@ -1,0 +1,11 @@
+<svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Auditoria de Ativos">
+  <rect width="512" height="512" rx="112" fill="#0F172A"/>
+  <g fill="none" stroke="#E2E8F0" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M166 104 L104 104 L104 166"/><path d="M346 104 L408 104 L408 166"/><path d="M166 408 L104 408 L104 346"/><path d="M346 408 L408 408 L408 346"/>
+  </g>
+  <polygon points="256,146 354,202 256,258 158,202" fill="#7DD3FC"/>
+  <polygon points="158,202 256,258 256,376 158,320" fill="#2563EB"/>
+  <polygon points="354,202 256,258 256,376 354,320" fill="#1E40AF"/>
+  <polyline points="206,270 244,308 312,228" fill="none" stroke="#0F172A" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="206,270 244,308 312,228" fill="none" stroke="#34D399" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

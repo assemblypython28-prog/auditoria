@@ -20,11 +20,11 @@ import json
 
 import pandas as pd
 import streamlit as st
-from PIL import Image, ImageDraw
+from PIL import Image
 from sqlalchemy import text
 
 from config import settings
-from src import transform
+from src import icone, transform
 
 
 # ============================================================
@@ -487,39 +487,8 @@ def exportar_excel(df):
 # ============================================================
 
 def _gerar_icone_png(size: int) -> Image.Image:
-    """Redesenha o ICONE_SVG como PNG real (prancheta + checklist + selo)."""
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    s = size / 512.0
-    d = ImageDraw.Draw(img)
-
-    d.rounded_rectangle([0, 0, size - 1, size - 1], radius=int(100 * s), fill=(30, 41, 59, 255))
-
-    cx, cy, r = 256 * s, 256 * s, 170 * s
-    glow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    ImageDraw.Draw(glow).ellipse([cx - r, cy - r, cx + r, cy + r], fill=(59, 130, 246, 60))
-    img = Image.alpha_composite(img, glow)
-    d = ImageDraw.Draw(img)
-
-    d.rounded_rectangle([140 * s, 110 * s, 372 * s, 420 * s], radius=int(24 * s), fill=(241, 245, 249, 255))
-
-    clip_w, clip_h = 100 * s, 46 * s
-    d.rounded_rectangle(
-        [256 * s - clip_w / 2, 110 * s - clip_h / 2, 256 * s + clip_w / 2, 110 * s + clip_h / 2],
-        radius=int(12 * s), fill=(59, 130, 246, 255),
-    )
-
-    for y1, x1, x2 in ((190, 180, 332), (250, 180, 300), (310, 180, 332)):
-        d.line([(x1 * s, y1 * s), (x2 * s, y1 * s)], fill=(100, 116, 139, 255), width=max(2, int(14 * s)))
-        box = [155 * s, y1 * s - 10 * s, 155 * s + 20 * s, y1 * s + 10 * s]
-        d.rounded_rectangle(box, radius=int(4 * s), outline=(148, 163, 184, 255), width=max(1, int(4 * s)))
-
-    badge_r = 70 * s
-    bx, by = 372 * s, 380 * s
-    d.ellipse([bx - badge_r, by - badge_r, bx + badge_r, by + badge_r], fill=(16, 185, 129, 255))
-    check_pts = [(bx - 30 * s, by), (bx - 8 * s, by + 26 * s), (bx + 35 * s, by - 30 * s)]
-    d.line(check_pts, fill=(255, 255, 255, 255), width=max(2, int(14 * s)), joint="curve")
-
-    return img
+    """PNG do icone oficial (src/icone.py) para o manifest do PWA."""
+    return icone.desenhar(size)
 
 
 def gerar_assets_pwa():

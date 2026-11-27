@@ -1,0 +1,19 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+SQLAlchemy>=2.0
+PyJWT>=2.8
+alembic>=1.13
+xlrd>=2.0.1   # leitura de .xls antigo
+python-multipart>=0.0.9
+Pillow>=10.0
+pandas>=2.0
+openpyxl>=3.1
+psycopg2-binary>=2.9
+sqlalchemy-cockroachdb>=2.0   # so se DATABASE_URL apontar para CockroachDB
+tzdata
+# testes
+pytest
+httpx
+
+# OCR no servidor (opcional, OCR_HABILITADO=1). Pesado: instale so no servico de OCR.
+# easyocr

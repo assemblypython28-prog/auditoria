@@ -18,6 +18,8 @@ import time
 
 from sqlalchemy.exc import OperationalError, IntegrityError
 
+from src.icone import ICONE_SVG as _ICONE_SVG
+
 # ============================================================
 # CAMINHOS E ARQUIVOS
 # ============================================================
@@ -70,23 +72,7 @@ MAPEAMENTO_COLUNAS_BANCO = {
 APP_PAGE_TITLE = "Auditoria de Ativos"
 
 # 1. DESENHO DO ICONE (prancheta com checklist + selo de "check")
-ICONE_SVG = """
-<svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
-  <rect width="512" height="512" rx="100" fill="#1E293B"/>
-  <circle cx="256" cy="256" r="170" fill="#3B82F6" opacity="0.24"/>
-  <rect x="140" y="110" width="232" height="310" rx="24" fill="#F1F5F9"/>
-  <rect x="206" y="87" width="100" height="46" rx="12" fill="#3B82F6"/>
-  <rect x="155" y="180" width="20" height="20" rx="4" fill="none" stroke="#94A3B8" stroke-width="4"/>
-  <line x1="180" y1="190" x2="332" y2="190" stroke="#64748B" stroke-width="14" stroke-linecap="round"/>
-  <rect x="155" y="240" width="20" height="20" rx="4" fill="none" stroke="#94A3B8" stroke-width="4"/>
-  <line x1="180" y1="250" x2="300" y2="250" stroke="#64748B" stroke-width="14" stroke-linecap="round"/>
-  <rect x="155" y="300" width="20" height="20" rx="4" fill="none" stroke="#94A3B8" stroke-width="4"/>
-  <line x1="180" y1="310" x2="332" y2="310" stroke="#64748B" stroke-width="14" stroke-linecap="round"/>
-  <circle cx="372" cy="380" r="70" fill="#10B981"/>
-  <polyline points="342,380 364,406 402,350" fill="none" stroke="white" stroke-width="14"
-            stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
-"""
+ICONE_SVG = _ICONE_SVG  # identidade visual unica: ver src/icone.py
 
 CSS_STYLES = """
     <style>

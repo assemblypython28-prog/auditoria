@@ -1,0 +1,51 @@
+name: Benchmark OCR (EasyOCR)
+
+# Sobe o EasyOCR num runner limpo e mede a leitura de placas/etiquetas:
+#  - placas SINTETICAS de inox (piso de regressao, falha se < 80%);
+#  - fotos REAIS em tests/ocr_amostras/ (nome: <codigo>_<descricao>.jpg), so relatorio.
+on:
+  push:
+    branches: ["feat/**"]
+    paths: ["api/ocr.py", "scripts/**", "tests/ocr_amostras/**", ".github/workflows/ocr-benchmark.yml"]
+  workflow_dispatch:
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cache dos modelos do EasyOCR
+        uses: actions/cache@v4
+        with:
+          path: ~/.EasyOCR
+          key: easyocr-modelos-v1
+      - name: Instalar dependencias (torch CPU)
+        run: |
+          pip install -r requirements-api.txt
+          pip install easyocr --extra-index-url https://download.pytorch.org/whl/cpu
+      - name: Testes da API
+        run: python -m pytest tests -q
+      - name: Benchmark com placas sinteticas de inox
+        run: |
+          python scripts/gerar_placas_sinteticas.py /tmp/placas 24
+          python scripts/benchmark_ocr.py /tmp/placas --saida relatorio-sintetico.md --minimo 0.8
+      - name: Benchmark com fotos reais (se houver)
+        run: |
+          if ls tests/ocr_amostras/*.jp*g tests/ocr_amostras/*.png >/dev/null 2>&1; then
+            python scripts/benchmark_ocr.py tests/ocr_amostras --saida relatorio-real.md || true
+          else
+            echo "Sem fotos reais em tests/ocr_amostras/ - adicione para comparar com as suas placas." > relatorio-real.md
+          fi
+      - name: Resumo e artefatos
+        if: always()
+        run: |
+          { echo "## Placas sinteticas"; cat relatorio-sintetico.md 2>/dev/null; echo; echo "## Fotos reais"; cat relatorio-real.md; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: relatorios-ocr
+          path: relatorio-*.md
